@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from pfpred.pca import fit_pca, load_pca, transform_pca
+
 from pfpred.config import (
     TrackConfig,
     load_config,
@@ -169,12 +171,18 @@ def _validate_run_id(run_id: str) -> str:
 
 
 def run_training(
-    config: TrackConfig, *, aspect: str, model: str, run_id: str | None = None
+    config: TrackConfig, *, aspect: str, model: str, run_id: str | None = None,
+    pca_components: int | None = None,
 ) -> Path:
     """Fit one (Track A, aspect, model) run and freeze its validation threshold."""
     aspect = normalize_aspect(aspect)
     model = normalize_model(model)
-    run_id = _validate_run_id(run_id or make_run_id(config, aspect, model))
+    if pca_components not in (None, 256, 512, 768):
+        raise RunError("pca_components must be one of 256, 512, 768, or None")
+    generated_id = run_id or make_run_id(config, aspect, model)
+    if run_id is None and pca_components is not None:
+        generated_id = f"{generated_id}-pca{pca_components}"
+    run_id = _validate_run_id(generated_id)
     run_dir = config.paths.runs / run_id
     ensure_not_raw(run_dir, raw_root=config.root / "data" / "raw")
     try:
@@ -182,13 +190,26 @@ def run_training(
     except FileExistsError as exc:
         raise RunError(f"run directory already exists: {run_dir}") from exc
     started = time.perf_counter()
-    write_json_atomic(
-        run_dir / "config.json",
-        resolved_config_payload(config, aspect=aspect, model=model, run_id=run_id),
-    )
+    frozen_config = resolved_config_payload(config, aspect=aspect, model=model, run_id=run_id)
+    frozen_config["pca"] = {"components": pca_components, "fit_split": "train"}
+    write_json_atomic(run_dir / "config.json", frozen_config)
     dataset = load_aspect_dataset(config, aspect, splits=("train", "validation"))
     train = dataset.splits["train"]
     validation = dataset.splits["validation"]
+    pca_report = None
+    if pca_components is not None:
+        if pca_components >= train.features.shape[1] or pca_components > train.features.shape[0]:
+            raise RunError(
+                f"PCA components {pca_components} must be smaller than both training rows "
+                f"({train.features.shape[0]}) and input features ({train.features.shape[1]})"
+            )
+        pca_state, train_features, pca_report = fit_pca(
+            train.features, n_components=pca_components, random_state=config.seed
+        )
+        validation_features = transform_pca(validation.features, pca_state)
+        train = train.__class__(**{**train.__dict__, "features": train_features})
+        validation = validation.__class__(**{**validation.__dict__, "features": validation_features})
+        write_npz_atomic(run_dir / "pca.npz", **pca_state)
     if not train.accessions or not validation.accessions:
         raise RunError("train and validation must both contain retained aspect proteins")
 
@@ -284,6 +305,8 @@ def run_training(
     validation_metrics = _split_metrics(dataset, validation, validation_scores, selection.threshold)
     fitted.save_weights(run_dir / "model.npz")
     _write_scores(run_dir / "scores_validation.npz", dataset, validation, validation_scores)
+    if pca_report is not None:
+        preprocessing["pca"] = pca_report
     model_payload = {
         "schema_version": RUN_SCHEMA_VERSION,
         "track": "A",
@@ -385,7 +408,12 @@ def run_evaluation(run_dir: Path) -> Path:
             seed=config.seed,
             standardize=config.mlp.standardize,
         )
-    scores = fitted.predict_proba(test.features)
+    if config_payload.get("pca", {}).get("components") is not None:
+        pca_state = load_pca(run_dir / "pca.npz")
+        test_features = transform_pca(test.features, pca_state)
+    else:
+        test_features = test.features
+    scores = fitted.predict_proba(test_features)
     threshold = float(threshold_payload["threshold"])
     test_metrics = _split_metrics(dataset, test, scores, threshold)
     _write_scores(run_dir / "scores_test.npz", dataset, test, scores)
