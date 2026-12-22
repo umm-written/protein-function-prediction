@@ -91,3 +91,22 @@ uv run ruff check .
 
 MLP runtime tests skip automatically when torch is not installed. Full LR-MF
 and MLP-MF production runs are deliberately separate from these smoke tests.
+
+
+## PCA dimensionality experiments
+
+The PCA experiment is opt-in and leaves the original 1,280-dimensional baseline unchanged.
+Run the same aspect/model protocol with one of the supported component counts:
+
+```bash
+uv run pfpred train --config configs/track_a.yaml --aspect MF --model lr --pca-components 768
+uv run pfpred train --config configs/track_a.yaml --aspect MF --model lr --pca-components 512
+uv run pfpred train --config configs/track_a.yaml --aspect MF --model lr --pca-components 256
+```
+
+Repeat for `--model mlp` and aspects `BP` and `CC` when ready. PCA is fitted
+only on the aspect's training feature rows. The fitted mean and components are
+saved as `pca.npz`; validation and test rows are transformed using that frozen
+state. The run's `config.json` records the component count and fit split, and
+`model.json` records the retained explained-variance ratio. No PCA state is
+written into or substituted for the source ESM-2 embedding cache.
