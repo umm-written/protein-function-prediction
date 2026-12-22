@@ -210,8 +210,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     train.add_argument("--aspect", required=True, help="MF/F, BP/P, or CC/C")
     train.add_argument("--model", required=True, choices=("lr", "mlp"))
     train.add_argument("--run-id", default=None, help="explicit run ID (default: timestamped)")
-    train.add_argument("--pca-components", type=int, choices=(256, 512, 768), default=None,
-                       help="fit train-only PCA with 256, 512, or 768 components")
+    train.add_argument(
+        "--pca-components",
+        type=int,
+        choices=(256, 512, 768),
+        default=None,
+        help="fit train-only PCA with 256, 512, or 768 components",
+    )
 
     evaluate = subparsers.add_parser(
         "evaluate", help="apply a frozen Track A run to its test split"
