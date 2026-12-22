@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from importlib import metadata
 from pathlib import Path
 
@@ -177,8 +178,10 @@ def run_training(
     """Fit one (Track A, aspect, model) run and freeze its validation threshold."""
     aspect = normalize_aspect(aspect)
     model = normalize_model(model)
-    if pca_components not in (None, 256, 512, 768):
-        raise RunError("pca_components must be one of 256, 512, 768, or None")
+    if pca_components is not None and (
+        not isinstance(pca_components, int) or isinstance(pca_components, bool) or pca_components < 1
+    ):
+        raise RunError("pca_components must be a positive integer or None")
     generated_id = run_id or make_run_id(config, aspect, model)
     if run_id is None and pca_components is not None:
         generated_id = f"{generated_id}-pca{pca_components}"
@@ -207,8 +210,8 @@ def run_training(
             train.features, n_components=pca_components, random_state=config.seed
         )
         validation_features = transform_pca(validation.features, pca_state)
-        train = train.__class__(**{**train.__dict__, "features": train_features})
-        validation = validation.__class__(**{**validation.__dict__, "features": validation_features})
+        train = replace(train, features=train_features)
+        validation = replace(validation, features=validation_features)
         write_npz_atomic(run_dir / "pca.npz", **pca_state)
     if not train.accessions or not validation.accessions:
         raise RunError("train and validation must both contain retained aspect proteins")
