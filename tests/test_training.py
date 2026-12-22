@@ -215,3 +215,22 @@ def test_mlp_test_labels_cannot_change_training_or_threshold(
     assert json.loads((mutated / "threshold.json").read_text()) == baseline_threshold
     with np.load(mutated / "scores_test.npz", allow_pickle=False) as scores:
         assert scores["accessions"].tolist() == ["E1", "E2", "E3"]
+
+
+
+def test_pca_lr_train_and_evaluate_round_trip(track_a_smoke_root: Path) -> None:
+    config = smoke_config(track_a_smoke_root)
+    run_dir = run_training(
+        config, aspect="MF", model="lr", run_id="pca-lr-smoke", pca_components=2
+    )
+    assert (run_dir / "pca.npz").is_file()
+    frozen = json.loads((run_dir / "config.json").read_text(encoding="utf-8"))
+    assert frozen["pca"] == {"components": 2, "fit_split": "train"}
+    model = json.loads((run_dir / "model.json").read_text(encoding="utf-8"))
+    assert model["architecture"]["input_dim"] == 2
+    assert model["feature_preprocessing"]["pca"]["fit_split"] == "train"
+
+    run_evaluation(run_dir)
+    metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["complete"] is True
+    assert metrics["splits"]["test"]["proteins"] == 2
