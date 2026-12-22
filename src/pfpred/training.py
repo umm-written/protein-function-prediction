@@ -172,14 +172,20 @@ def _validate_run_id(run_id: str) -> str:
 
 
 def run_training(
-    config: TrackConfig, *, aspect: str, model: str, run_id: str | None = None,
+    config: TrackConfig,
+    *,
+    aspect: str,
+    model: str,
+    run_id: str | None = None,
     pca_components: int | None = None,
 ) -> Path:
     """Fit one (Track A, aspect, model) run and freeze its validation threshold."""
     aspect = normalize_aspect(aspect)
     model = normalize_model(model)
     if pca_components is not None and (
-        not isinstance(pca_components, int) or isinstance(pca_components, bool) or pca_components < 1
+        not isinstance(pca_components, int)
+        or isinstance(pca_components, bool)
+        or pca_components < 1
     ):
         raise RunError("pca_components must be a positive integer or None")
     generated_id = run_id or make_run_id(config, aspect, model)
