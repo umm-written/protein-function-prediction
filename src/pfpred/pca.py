@@ -21,7 +21,8 @@ def fit_pca(
         raise PCAError("n_components must be an integer")
     if n_components < 1 or n_components >= min(values.shape):
         raise PCAError(
-            f"n_components must be >= 1 and smaller than min(train rows, features)={min(values.shape)}"
+            "n_components must be >= 1 and smaller than "
+            f"min(train rows, features)={min(values.shape)}"
         )
     estimator = PCA(
         n_components=n_components,
