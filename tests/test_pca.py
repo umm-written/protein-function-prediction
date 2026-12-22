@@ -16,7 +16,9 @@ def test_fit_pca_uses_train_rows_and_transforms_holdout_with_frozen_state(tmp_pa
     validation_reduced = transform_pca(validation, state)
 
     reference = PCA(n_components=3, svd_solver="randomized", random_state=11).fit(train)
-    np.testing.assert_allclose(train_reduced, reference.transform(train), rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(
+        train_reduced, reference.transform(train), rtol=1e-5, atol=1e-5
+    )
     np.testing.assert_allclose(
         validation_reduced, reference.transform(validation), rtol=1e-5, atol=1e-5
     )
