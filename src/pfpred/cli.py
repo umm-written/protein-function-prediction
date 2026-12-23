@@ -213,9 +213,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     train.add_argument(
         "--pca-components",
         type=int,
-        choices=(256, 512, 768),
+        choices=(256, 400, 512, 640, 768),
         default=None,
-        help="fit train-only PCA with 256, 512, or 768 components",
+        help="fit train-only PCA with 256, 400, 512, 640, or 768 components",
     )
 
     evaluate = subparsers.add_parser(
